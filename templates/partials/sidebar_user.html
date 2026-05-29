@@ -1,0 +1,29 @@
+<ul class="layui-nav layui-nav-tree">
+  <li class="layui-nav-item"><a href="{% url 'dashboard' %}"><i class="layui-icon layui-icon-home"></i> 首页</a></li>
+  <li class="layui-nav-item">
+    <a href="javascript:;"><i class="layui-icon layui-icon-location"></i> 地图</a>
+    <dl class="layui-nav-child">
+      <dd><a href="{% url 'bikes:map' %}">单车分布地图</a></dd>
+    </dl>
+  </li>
+  <li class="layui-nav-item">
+    <a href="javascript:;"><i class="layui-icon layui-icon-face-surprised"></i> 故障上报</a>
+    <dl class="layui-nav-child">
+      <dd><a href="{% url 'faults:list' %}">我的上报记录</a></dd>
+      <dd><a href="{% url 'faults:report' %}">上报故障</a></dd>
+    </dl>
+  </li>
+  <li class="layui-nav-item">
+    <a href="javascript:;"><i class="layui-icon layui-icon-form"></i> 违规与申诉</a>
+    <dl class="layui-nav-child">
+      <dd><a href="{% url 'violations:list' %}">违规记录</a></dd>
+      <dd><a href="{% url 'appeals:list' %}">申诉记录</a></dd>
+    </dl>
+  </li>
+  <li class="layui-nav-item">
+    <a href="javascript:;"><i class="layui-icon layui-icon-chart"></i> 我的统计</a>
+    <dl class="layui-nav-child">
+      <dd><a href="{% url 'stats:usage_duration' %}">骑行时长统计</a></dd>
+    </dl>
+  </li>
+</ul>

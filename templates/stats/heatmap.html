@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}车辆热力图{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">单车分布热力图
+    <span id="bike-count" class="layui-badge layui-bg-green" style="margin-left:8px;">加载中...</span>
+    <label style="float:right;margin-top:6px;font-size:13px;">
+      <input type="checkbox" id="toggle-markers" checked> 显示车辆标记
+    </label>
+  </div>
+  <div class="layui-card-body"><div id="heatmap" style="width:100%;height:520px;"></div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+var statusLabel = {available:'可用', in_use:'使用中', fault:'故障', dispatched:'调度中'};
+var statusColor = {available:'#5cb85c', in_use:'#f0ad4e', fault:'#d9534f', dispatched:'#5bc0de'};
+var markers = [];
+
+function drawHeatmap(map, points) {
+  var container = map.getContainer();
+  var canvas = document.getElementById('heat-canvas');
+  if (!canvas) {
+    canvas = document.createElement('canvas');
+    canvas.id = 'heat-canvas';
+    canvas.style.cssText = 'position:absolute;top:0;left:0;pointer-events:none;z-index:10;';
+    container.appendChild(canvas);
+  }
+  var w = container.offsetWidth, h = container.offsetHeight;
+  canvas.width = w; canvas.height = h;
+
+  // 构建调色板（修复：用同一个 context）
+  var gradCanvas = document.createElement('canvas');
+  gradCanvas.width = 256; gradCanvas.height = 1;
+  var gctx = gradCanvas.getContext('2d');
+  var grad = gctx.createLinearGradient(0, 0, 256, 0);
+  grad.addColorStop(0.0,  'rgba(0,0,255,0)');
+  grad.addColorStop(0.45, 'rgba(0,0,255,1)');
+  grad.addColorStop(0.65, 'rgba(0,255,255,1)');
+  grad.addColorStop(0.80, 'rgba(0,255,0,1)');
+  grad.addColorStop(0.95, 'rgba(255,255,0,1)');
+  grad.addColorStop(1.0,  'rgba(255,0,0,1)');
+  gctx.fillStyle = grad;
+  gctx.fillRect(0, 0, 256, 1);
+  var palette = gctx.getImageData(0, 0, 256, 1).data;
+
+  // 在 shadow canvas 上画径向渐变
+  var shadow = document.createElement('canvas');
+  shadow.width = w; shadow.height = h;
+  var sctx = shadow.getContext('2d');
+  var radius = 35;
+  points.forEach(function(p) {
+    var pixel = map.pointToPixel(new BMapGL.Point(p.lng, p.lat));
+    var rg = sctx.createRadialGradient(pixel.x, pixel.y, 0, pixel.x, pixel.y, radius);
+    rg.addColorStop(0, 'rgba(0,0,0,0.3)');
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    sctx.fillStyle = rg;
+    sctx.beginPath();
+    sctx.arc(pixel.x, pixel.y, radius, 0, Math.PI * 2);
+    sctx.fill();
+  });
+
+  // 将 alpha 映射到调色板
+  var imgData = sctx.getImageData(0, 0, w, h);
+  var data = imgData.data;
+  for (var i = 3; i < data.length; i += 4) {
+    var alpha = data[i];
+    if (alpha > 0) {
+      var idx = Math.min(alpha, 255) * 4;
+      data[i-3] = palette[idx];
+      data[i-2] = palette[idx+1];
+      data[i-1] = palette[idx+2];
+      data[i]   = Math.min(alpha * 3, 220);
+    }
+  }
+  canvas.getContext('2d').putImageData(imgData, 0, 0);
+}
+
+function initMap() {
+  var map = new BMapGL.Map("heatmap");
+  map.centerAndZoom(new BMapGL.Point(116.4208, 39.9410), 13);
+  map.enableScrollWheelZoom(true);
+
+  fetch("/stats/api/heatmap/").then(r => r.json()).then(d => {
+    document.getElementById('bike-count').innerText = '共 ' + d.points.length + ' 辆';
+
+    drawHeatmap(map, d.points);
+    map.addEventListener('moving',  function() { drawHeatmap(map, d.points); });
+    map.addEventListener('moveend', function() { drawHeatmap(map, d.points); });
+    map.addEventListener('zoomend', function() { drawHeatmap(map, d.points); });
+
+    d.points.forEach(function(b) {
+      var pt = new BMapGL.Point(b.lng, b.lat);
+      var icon = new BMapGL.Icon(
+        'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><circle cx="7" cy="7" r="6" fill="' +
+          (statusColor[b.status] || '#888') + '" stroke="#fff" stroke-width="1.5"/></svg>'
+        ),
+        new BMapGL.Size(14, 14)
+      );
+      var marker = new BMapGL.Marker(pt, {icon: icon});
+      var info = new BMapGL.InfoWindow(
+        '<b>' + b.bike_no + '</b><br>状态：' + (statusLabel[b.status] || b.status) +
+        '<br>区域：' + b.region +
+        '<br><a href="/bikes/' + b.id + '/locate/" target="_blank">查看定位</a>',
+        {width: 180, title: '单车信息'}
+      );
+      marker.addEventListener('click', function() { map.openInfoWindow(info, pt); });
+      map.addOverlay(marker);
+      markers.push(marker);
+    });
+
+    document.getElementById('toggle-markers').addEventListener('change', function() {
+      markers.forEach(function(m) {
+        this.checked ? map.addOverlay(m) : map.removeOverlay(m);
+      }, this);
+    });
+  });
+}
+</script>
+<script src="https://api.map.baidu.com/api?v=1.0&type=webgl&ak={{ BAIDU_MAP_AK }}&callback=initMap"></script>
+{% endblock %}

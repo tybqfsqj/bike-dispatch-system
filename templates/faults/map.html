@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% block title %}故障位置地图{% endblock %}
+{% block extra_head %}
+<style>#fault-map{width:100%;height:calc(100vh - 160px);}</style>
+{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">故障位置地图
+    <span class="layui-badge layui-bg-red" style="margin-left:8px;" id="fault-count">加载中...</span>
+  </div>
+  <div class="layui-card-body" style="padding:0;"><div id="fault-map"></div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+var faultsData = {{ faults_json|safe }};
+var zonesData = {{ zones_json|safe }};
+document.getElementById('fault-count').innerText = '共 ' + faultsData.length + ' 处故障';
+function initMap() {
+  var map = new BMapGL.Map('fault-map');
+  if (faultsData.length > 0) {
+    map.centerAndZoom(new BMapGL.Point(faultsData[0].lng, faultsData[0].lat), 13);
+  } else {
+    map.centerAndZoom(new BMapGL.Point(116.404, 39.915), 12);
+  }
+  map.enableScrollWheelZoom(true);
+
+  zonesData.forEach(function(z) {
+    try {
+      var pts = z.boundary ? JSON.parse(z.boundary) : null;
+      if (pts && pts.length >= 3) {
+        var polygon = new BMapGL.Polygon(pts.map(function(p){ return new BMapGL.Point(p.lng, p.lat); }), {strokeColor:'#1E9FFF', fillColor:'#1E9FFF', fillOpacity:0.15});
+        map.addOverlay(polygon);
+        var clat = pts.reduce(function(s,p){return s+p.lat;},0)/pts.length;
+        var clng = pts.reduce(function(s,p){return s+p.lng;},0)/pts.length;
+        var label = new BMapGL.Label(z.name, {position: new BMapGL.Point(clng, clat), offset: new BMapGL.Size(-20, -10)});
+        label.setStyle({color:'#1a6fc4', fontSize:'11px', border:'1px solid #3388ff', borderRadius:'3px', padding:'1px 5px', background:'rgba(255,255,255,.8)'});
+        map.addOverlay(label);
+      } else if (z.center_lat && z.center_lng) {
+        var pt = new BMapGL.Point(z.center_lng, z.center_lat);
+        var circle = new BMapGL.Circle(pt, 80, {strokeColor:'#1E9FFF', fillColor:'#1E9FFF', fillOpacity:0.15});
+        map.addOverlay(circle);
+        var label = new BMapGL.Label(z.name, {position: pt, offset: new BMapGL.Size(-20, -10)});
+        label.setStyle({color:'#1a6fc4', fontSize:'11px', border:'1px solid #3388ff', borderRadius:'3px', padding:'1px 5px', background:'rgba(255,255,255,.8)'});
+        map.addOverlay(label);
+      }
+    } catch(e){}
+  });
+
+  faultsData.forEach(function(f) {
+    var pt = new BMapGL.Point(f.lng, f.lat);
+    var zoneHtml = f.zone_name === '未分配'
+      ? '<span style="color:#999;">未分配停车区</span>'
+      : '停车区：<b>' + f.zone_name + '</b>'
+        + (f.zone_region ? '（' + f.zone_region + '）' : '')
+        + '<br>容量：' + f.zone_capacity
+        + '&nbsp;&nbsp;状态：' + (f.zone_status === 'active' ? '<span style="color:green;">启用</span>' : '<span style="color:#aaa;">停用</span>');
+    var info = new BMapGL.InfoWindow(
+      '<b>' + f.bike_no + '</b><br>类型：' + f.fault_type + '<br>状态：' + f.status + '<br>' + f.description
+      + '<hr style="margin:6px 0;">' + zoneHtml,
+      {width:220, title:'故障信息'}
+    );
+
+    var marker = new BMapGL.Marker(pt);
+    marker.setAnimation(BMAP_ANIMATION_BOUNCE);
+    marker.addEventListener('click', function(){ map.openInfoWindow(info, pt); });
+    map.addOverlay(marker);
+
+    var bikeLabel = new BMapGL.Label(f.bike_no, {
+      position: pt,
+      offset: new BMapGL.Size(14, -8)
+    });
+    bikeLabel.setStyle({
+      color: '#333', fontSize: '11px',
+      border: '1px solid #d9534f',
+      borderRadius: '3px', padding: '1px 4px',
+      background: 'rgba(255,255,255,0.9)',
+      whiteSpace: 'nowrap', pointerEvents: 'none'
+    });
+    map.addOverlay(bikeLabel);
+  });
+}
+</script>
+<script src="https://api.map.baidu.com/api?v=1.0&type=webgl&ak={{ BAIDU_MAP_AK }}&callback=initMap"></script>
+{% endblock %}

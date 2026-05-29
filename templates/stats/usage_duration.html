@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}使用时长统计{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">
+    {% if user_role == "user" %}骑行时长统计{% else %}单车使用时长统计{% endif %}
+    <div style="float:right;" id="period-btns">
+      <button class="layui-btn layui-btn-sm layui-btn-normal" id="btn-week" onclick="loadData('week')">近7天</button>
+      <button class="layui-btn layui-btn-sm layui-btn-primary" id="btn-month" onclick="loadData('month')">近30天</button>
+      <button class="layui-btn layui-btn-sm layui-btn-primary" id="btn-year" onclick="loadData('year')">近一年</button>
+    </div>
+  </div>
+  <div class="layui-card-body">
+    <div id="chart-duration" style="width:100%;height:calc((100vh - 120px) * 2 / 3);"></div>
+  </div>
+</div>
+{% if user_role == "user" %}
+<div class="layui-card" style="margin-top:15px;">
+  <div class="layui-card-header">骑行轨迹回放</div>
+  <div class="layui-card-body">
+    <select id="ride-select" class="layui-select" style="width:360px;margin-bottom:12px;" onchange="loadTrajectory(this.value)">
+      <option value="">-- 选择骑行记录查看轨迹 --</option>
+    </select>
+    <div id="trajectory-map" style="width:100%;height:380px;border-radius:4px;"></div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/echarts.min.js' %}"></script>
+{% if user_role == "user" %}
+<script src="https://api.map.baidu.com/api?v=1.0&type=webgl&ak={{ BAIDU_MAP_AK }}"></script>
+{% endif %}
+<script>
+var chart = echarts.init(document.getElementById('chart-duration'));
+
+function setActivePeriod(period) {
+  ['week', 'month', 'year'].forEach(function(p) {
+    var btn = document.getElementById('btn-' + p);
+    if (p === period) {
+      btn.className = 'layui-btn layui-btn-sm layui-btn-normal';
+    } else {
+      btn.className = 'layui-btn layui-btn-sm layui-btn-primary';
+    }
+  });
+}
+
+function loadData(period) {
+  setActivePeriod(period);
+  chart.showLoading({text: '加载中...', color: '#1E9FFF'});
+  fetch('/stats/api/usage-duration/?period=' + period)
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      chart.hideLoading();
+      if (!d.labels || d.labels.length === 0) {
+        chart.setOption({
+          graphic: [{
+            type: 'text',
+            left: 'center', top: 'middle',
+            style: {text: '暂无数据', fontSize: 16, fill: '#999'}
+          }],
+          xAxis: {show: false}, yAxis: {show: false}, series: []
+        });
+        return;
+      }
+      chart.setOption({
+        graphic: [],
+        tooltip: {trigger: 'axis', axisPointer: {type: 'cross'}},
+        legend: {data: ['骑行次数', '骑行距离(km)'], top: 8},
+        grid: {left: '3%', right: '6%', bottom: '3%', containLabel: true},
+        xAxis: {
+          type: 'category',
+          data: d.labels,
+          axisLabel: {rotate: d.labels.length > 15 ? 30 : 0}
+        },
+        yAxis: [
+          {type: 'value', name: '骑行次数', minInterval: 1},
+          {type: 'value', name: '距离(km)', splitLine: {show: false}}
+        ],
+        series: [
+          {
+            name: '骑行次数', type: 'bar', data: d.counts,
+            itemStyle: {color: '#1E9FFF'},
+            label: {show: true, position: 'top', fontSize: 11}
+          },
+          {
+            name: '骑行距离(km)', type: 'line', yAxisIndex: 1, data: d.kms,
+            smooth: true, itemStyle: {color: '#FF5722'},
+            areaStyle: {color: 'rgba(255,87,34,0.1)'}
+          }
+        ]
+      });
+    })
+    .catch(function() {
+      chart.hideLoading();
+      layui.layer.msg('数据加载失败，请刷新重试');
+    });
+}
+
+loadData('week');
+
+{% if user_role == "user" %}
+var trajMap = null;
+fetch('/stats/api/trajectory/')
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    var sel = document.getElementById('ride-select');
+    if (!d.records || d.records.length === 0) {
+      sel.innerHTML = '<option value="">-- 暂无骑行记录 --</option>';
+      return;
+    }
+    d.records.forEach(function(r) {
+      var opt = document.createElement('option');
+      opt.value = r.id;
+      opt.text = r.start_time.slice(0, 16) + '  距离：' + r.distance_km + 'km';
+      sel.appendChild(opt);
+    });
+  });
+
+function loadTrajectory(rideId) {
+  if (!rideId) return;
+  if (!trajMap) {
+    trajMap = new BMapGL.Map('trajectory-map');
+    trajMap.centerAndZoom(new BMapGL.Point(116.404, 39.915), 13);
+    trajMap.enableScrollWheelZoom(true);
+  }
+  fetch('/stats/api/trajectory/?ride_id=' + rideId)
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      trajMap.clearOverlays();
+      if (d.trajectory && d.trajectory.length > 1) {
+        var pts = d.trajectory.map(function(p) { return new BMapGL.Point(p.lng, p.lat); });
+        trajMap.addOverlay(new BMapGL.Polyline(pts, {strokeColor: '#1E9FFF', strokeWeight: 4, strokeOpacity: 0.9}));
+        trajMap.centerAndZoom(pts[0], 15);
+        trajMap.addOverlay(new BMapGL.Marker(pts[0]));
+        trajMap.addOverlay(new BMapGL.Marker(pts[pts.length - 1]));
+      } else {
+        layui.layer.msg('该记录暂无轨迹数据');
+      }
+    });
+}
+{% endif %}
+</script>
+{% endblock %}

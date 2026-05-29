@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ action }}{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">{{ action }}
+    <a href="{% url 'accounts:user_list' %}" class="layui-btn layui-btn-sm layui-btn-primary" style="float:right;">返回列表</a>
+  </div>
+  <div class="layui-card-body">
+    <form method="post" class="layui-form" style="max-width:560px;">
+      {% csrf_token %}
+      {% for field in form %}
+      <div class="layui-form-item">
+        <label class="layui-form-label">{{ field.label }}</label>
+        <div class="layui-input-block">
+          {{ field }}
+          {% if field.errors %}<div class="layui-form-mid layui-word-aux" style="color:red;">{{ field.errors.0 }}</div>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+      <div class="layui-form-item">
+        <div class="layui-input-block">
+          <button class="layui-btn" type="submit">保存</button>
+          <a href="{% url 'accounts:user_list' %}" class="layui-btn layui-btn-primary">取消</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

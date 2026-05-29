@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}申诉列表{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">申诉列表</div>
+  <div class="layui-card-body">
+    <form method="get" class="layui-form layui-row layui-col-space10" style="margin-bottom:15px;">
+      <div class="layui-col-md3">
+        <select name="status" class="layui-select">
+          <option value="">全部状态</option>
+          {% for val,label in status_choices %}
+          <option value="{{ val }}" {% if status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="layui-col-md2">
+        <button class="layui-btn" type="submit">搜索</button>
+        <a href="{% url 'appeals:list' %}" class="layui-btn layui-btn-primary">重置</a>
+      </div>
+    </form>
+    <table class="layui-table">
+      <thead><tr>
+        <th>申诉人</th><th>违规类型</th><th>申诉理由</th><th>状态</th><th>提交时间</th>
+        {% if user_role == "supervisor" %}<th>操作</th>{% endif %}
+      </tr></thead>
+      <tbody>
+        {% for a in page %}
+        <tr>
+          <td>{{ a.appellant.real_name|default:a.appellant.username }}</td>
+          <td>{{ a.violation.get_violation_type_display }}</td>
+          <td>{{ a.reason|truncatechars:40 }}</td>
+          <td>
+            <span class="layui-badge {% if a.status == 'approved' %}layui-bg-green{% elif a.status == 'rejected' %}layui-bg-red{% else %}layui-bg-orange{% endif %}">
+              {{ a.get_status_display }}
+            </span>
+          </td>
+          <td>{{ a.created_at|date:"Y-m-d H:i" }}</td>
+          {% if user_role == "supervisor" %}
+          <td>
+            <a href="{% url 'appeals:review' a.pk %}" class="layui-btn layui-btn-xs {% if a.status == 'pending' %}layui-btn-normal{% else %}layui-btn-primary{% endif %}">
+              {% if a.status == 'pending' %}审核{% else %}查看{% endif %}
+            </a>
+          </td>
+          {% endif %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" style="text-align:center;color:#999;">暂无申诉记录</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include "partials/pagination.html" %}
+  </div>
+</div>
+{% endblock %}

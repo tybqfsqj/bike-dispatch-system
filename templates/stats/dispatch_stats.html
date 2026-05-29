@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}工单统计{% endblock %}
+{% block content %}
+<div class="layui-row layui-col-space15">
+  <div class="layui-col-md6"><div class="layui-card">
+    <div class="layui-card-header">工单状态分布</div>
+    <div class="layui-card-body"><div id="chart-status" style="height:320px;"></div></div>
+  </div></div>
+  <div class="layui-col-md6"><div class="layui-card">
+    <div class="layui-card-header">工单类型分布</div>
+    <div class="layui-card-body"><div id="chart-type" style="height:320px;"></div></div>
+  </div></div>
+  <div class="layui-col-md12"><div class="layui-card">
+    <div class="layui-card-header">月度工单趋势
+      <a href="{% url "stats:export_dispatch" %}" class="layui-btn layui-btn-sm layui-btn-normal" style="float:right;">导出Excel</a>
+    </div>
+    <div class="layui-card-body"><div id="chart-month" style="height:320px;"></div></div>
+  </div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/echarts.min.js' %}"></script>
+<script>
+fetch("/stats/api/dispatch-stats/").then(r=>r.json()).then(d=>{
+  echarts.init(document.getElementById("chart-status")).setOption({
+    tooltip:{trigger:"item"},legend:{bottom:0},
+    series:[{type:"pie",radius:"60%",data:d.by_status}]
+  });
+  echarts.init(document.getElementById("chart-type")).setOption({
+    tooltip:{trigger:"item"},legend:{bottom:0},
+    series:[{type:"pie",radius:"60%",data:d.by_type}]
+  });
+  echarts.init(document.getElementById("chart-month")).setOption({
+    tooltip:{trigger:"axis"},grid:{left:"3%",right:"4%",bottom:"3%",containLabel:true},
+    xAxis:{type:"category",data:d.months},
+    yAxis:{type:"value",minInterval:1},
+    series:[{name:"工单数",type:"bar",data:d.month_counts,itemStyle:{color:"#1E9FFF"},label:{show:true,position:"top"}}]
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}故障列表{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">故障列表
+    {% if user_role == 'user' %}
+    <a href="{% url 'faults:report' %}" class="layui-btn layui-btn-sm layui-btn-normal" style="float:right;"><i class="layui-icon layui-icon-add-1"></i> 上报故障</a>
+    {% endif %}
+    {% if user_role == 'supervisor' or user_role == 'dispatcher' %}
+    <a href="{% url 'stats:export_faults' %}" class="layui-btn layui-btn-sm" style="float:right;margin-right:8px;">
+      <i class="layui-icon layui-icon-download-circle"></i> 导出Excel
+    </a>
+    {% endif %}
+  </div>
+  <div class="layui-card-body">
+    <form method="get" class="layui-form layui-row layui-col-space10" style="margin-bottom:15px;">
+      <div class="layui-col-md3">
+        <input type="text" name="bike_no" value="{{ bike_no }}" placeholder="单车编号" class="layui-input">
+      </div>
+      <div class="layui-col-md2">
+        <select name="fault_type" class="layui-select">
+          <option value="">全部类型</option>
+          {% for val,label in type_choices %}
+          <option value="{{ val }}" {% if fault_type == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="layui-col-md2">
+        <select name="status" class="layui-select">
+          <option value="">全部状态</option>
+          {% for val,label in status_choices %}
+          <option value="{{ val }}" {% if status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="layui-col-md2">
+        <button class="layui-btn" type="submit"><i class="layui-icon layui-icon-search"></i> 搜索</button>
+        <a href="{% url 'faults:list' %}" class="layui-btn layui-btn-primary">重置</a>
+      </div>
+    </form>
+    <table class="layui-table">
+      <thead><tr><th>单车编号</th><th>故障类型</th><th>描述</th><th>状态</th><th>上报人</th><th>上报时间</th></tr></thead>
+      <tbody>
+        {% for f in page %}
+        <tr>
+          <td>{{ f.bike.bike_no }}</td>
+          <td>{{ f.get_fault_type_display }}</td>
+          <td>{{ f.description|truncatechars:40 }}</td>
+          <td><span class="layui-badge {% if f.status == 'resolved' %}layui-bg-green{% elif f.status == 'pending' %}layui-bg-orange{% else %}layui-bg-blue{% endif %}">{{ f.get_status_display }}</span></td>
+          <td>{{ f.reported_by.username|default:'-' }}</td>
+          <td>{{ f.created_at|date:"Y-m-d H:i" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" style="text-align:center;">暂无数据</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include 'partials/pagination.html' %}
+  </div>
+</div>
+{% endblock %}

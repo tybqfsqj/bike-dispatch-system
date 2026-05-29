@@ -1,0 +1,29 @@
+<ul class="layui-nav layui-nav-tree">
+  <li class="layui-nav-item"><a href="{% url 'dashboard' %}"><i class="layui-icon layui-icon-home"></i> 首页</a></li>
+  <li class="layui-nav-item">
+    <a href="javascript:;"><i class="layui-icon layui-icon-location"></i> 地图</a>
+    <dl class="layui-nav-child">
+      <dd><a href="{% url 'bikes:map' %}">单车分布地图</a></dd>
+    </dl>
+  </li>
+  <li class="layui-nav-item layui-nav-itemed">
+    <a href="javascript:;"><i class="layui-icon layui-icon-set"></i> 单车管理</a>
+    <dl class="layui-nav-child">
+      <dd><a href="{% url 'bikes:list' %}">单车列表</a></dd>
+      <dd><a href="{% url 'bikes:add' %}">添加单车</a></dd>
+    </dl>
+  </li>
+  <li class="layui-nav-item">
+    <a href="javascript:;"><i class="layui-icon layui-icon-list"></i> 调度管理</a>
+    <dl class="layui-nav-child">
+      <dd><a href="{% url 'dispatch:list' %}">调度工单</a></dd>
+    </dl>
+  </li>
+  <li class="layui-nav-item">
+    <a href="javascript:;"><i class="layui-icon layui-icon-chart"></i> 统计分析</a>
+    <dl class="layui-nav-child">
+      <dd><a href="{% url 'stats:usage_duration' %}">使用时长统计</a></dd>
+      <dd><a href="{% url 'stats:regional_count' %}">区域数量统计</a></dd>
+    </dl>
+  </li>
+</ul>

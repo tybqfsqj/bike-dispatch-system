@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}上报故障{% endblock %}
+{% block extra_head %}
+<style>#locate-map{width:100%;height:280px;border-radius:4px;margin-top:10px;}</style>
+{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">上报故障</div>
+  <div class="layui-card-body">
+    <form method="post" enctype="multipart/form-data" class="layui-form" style="max-width:640px;" id="fault-form">
+      {% csrf_token %}
+      <div class="layui-form-item">
+        <label class="layui-form-label">单车</label>
+        <div class="layui-input-block">{{ form.bike }}</div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">故障类型</label>
+        <div class="layui-input-block">{{ form.fault_type }}</div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">故障描述</label>
+        <div class="layui-input-block">{{ form.description }}</div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">故障位置</label>
+        <div class="layui-input-block">
+          <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" id="btn-locate">
+            <i class="layui-icon layui-icon-location"></i> 自动获取当前位置
+          </button>
+          <span id="locate-status" style="margin-left:10px;color:#999;font-size:13px;">未定位</span>
+          <div id="locate-map" style="display:none;"></div>
+          <input type="hidden" name="latitude" id="id_latitude">
+          <input type="hidden" name="longitude" id="id_longitude">
+        </div>
+      </div>
+      <div class="layui-form-item">
+        <label class="layui-form-label">故障图片</label>
+        <div class="layui-input-block">{{ form.image }}</div>
+      </div>
+      <div class="layui-form-item">
+        <div class="layui-input-block">
+          <button class="layui-btn" type="submit">提交</button>
+          <a href="{% url 'faults:list' %}" class="layui-btn layui-btn-primary">取消</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="https://api.map.baidu.com/api?v=1.0&type=webgl&ak={{ BAIDU_MAP_AK }}"></script>
+<script>
+var locateMap = null;
+
+function showOnMap(lat, lng) {
+  var mapDiv = document.getElementById('locate-map');
+  mapDiv.style.display = 'block';
+  if (!locateMap) {
+    locateMap = new BMapGL.Map('locate-map');
+    locateMap.enableScrollWheelZoom(true);
+  }
+  var pt = new BMapGL.Point(lng, lat);
+  locateMap.centerAndZoom(pt, 16);
+  locateMap.clearOverlays();
+  locateMap.addOverlay(new BMapGL.Marker(pt));
+  document.getElementById('id_latitude').value = lat.toFixed(7);
+  document.getElementById('id_longitude').value = lng.toFixed(7);
+}
+
+document.getElementById('btn-locate').addEventListener('click', function() {
+  var btn = this;
+  var status = document.getElementById('locate-status');
+  btn.disabled = true;
+  status.textContent = '定位中...';
+  status.style.color = '#1E9FFF';
+
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      function(pos) {
+        showOnMap(pos.coords.latitude, pos.coords.longitude);
+        status.textContent = '定位成功 (' + pos.coords.latitude.toFixed(5) + ', ' + pos.coords.longitude.toFixed(5) + ')';
+        status.style.color = '#5cb85c';
+        btn.disabled = false;
+      },
+      function() {
+        var geo = new BMapGL.Geolocation();
+        geo.getCurrentPosition(function(r) {
+          if (this.getStatus() == BMAP_STATUS_SUCCESS) {
+            showOnMap(r.point.lat, r.point.lng);
+            status.textContent = '网络定位成功 (' + r.point.lat.toFixed(5) + ', ' + r.point.lng.toFixed(5) + ')';
+            status.style.color = '#5cb85c';
+          } else {
+            status.textContent = '定位失败，请重试';
+            status.style.color = '#d9534f';
+          }
+          btn.disabled = false;
+        });
+      },
+      {timeout: 8000}
+    );
+  } else {
+    var geo = new BMapGL.Geolocation();
+    geo.getCurrentPosition(function(r) {
+      if (this.getStatus() == BMAP_STATUS_SUCCESS) {
+        showOnMap(r.point.lat, r.point.lng);
+        status.textContent = '定位成功';
+        status.style.color = '#5cb85c';
+      } else {
+        status.textContent = '定位失败';
+        status.style.color = '#d9534f';
+      }
+      btn.disabled = false;
+    });
+  }
+});
+
+document.getElementById('fault-form').addEventListener('submit', function(e) {
+  if (!document.getElementById('id_latitude').value) {
+    e.preventDefault();
+    layui.layer.msg('请先点击"自动获取当前位置"完成定位');
+  }
+});
+</script>
+{% endblock %}

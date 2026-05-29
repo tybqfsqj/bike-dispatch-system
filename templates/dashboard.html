@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% block title %}首页 - 共享单车管理系统{% endblock %}
+{% block content %}
+<div class="layui-row layui-col-space15">
+  <div class="layui-col-md12">
+    <div class="layui-card">
+      <div class="layui-card-header">欢迎，{{ request.user.real_name|default:request.user.username }}
+        <span class="layui-badge layui-bg-blue" style="margin-left:8px;">{{ request.user.get_role_display }}</span>
+      </div>
+      <div class="layui-card-body">
+        <div class="layui-row layui-col-space15">
+          {% if user_role == 'supervisor' %}
+          <div class="layui-col-md3"><a href="{% url 'bikes:map' %}" class="dash-card layui-bg-cyan"><i class="layui-icon layui-icon-location"></i><p>单车分布地图</p></a></div>
+          <div class="layui-col-md3"><a href="{% url 'bikes:parking_zones' %}" class="dash-card layui-bg-green"><i class="layui-icon layui-icon-set"></i><p>停车区域管理</p></a></div>
+          <div class="layui-col-md3"><a href="{% url 'appeals:list' %}" class="dash-card layui-bg-orange"><i class="layui-icon layui-icon-form"></i><p>申诉审核</p></a></div>
+          <div class="layui-col-md3"><a href="{% url 'stats:usage_duration' %}" class="dash-card layui-bg-blue"><i class="layui-icon layui-icon-chart"></i><p>统计分析</p></a></div>
+          {% elif user_role == 'operations' %}
+          <div class="layui-col-md3"><a href="{% url 'bikes:map' %}" class="dash-card layui-bg-cyan"><i class="layui-icon layui-icon-location"></i><p>单车分布地图</p></a></div>
+          <div class="layui-col-md3"><a href="{% url 'bikes:list' %}" class="dash-card layui-bg-green"><i class="layui-icon layui-icon-set"></i><p>单车管理</p></a></div>
+          <div class="layui-col-md3"><a href="{% url 'dispatch:list' %}" class="dash-card layui-bg-orange"><i class="layui-icon layui-icon-list"></i><p>调度工单</p></a></div>
+          <div class="layui-col-md3"><a href="{% url 'stats:usage_duration' %}" class="dash-card layui-bg-blue"><i class="layui-icon layui-icon-chart"></i><p>统计分析</p></a></div>
+          {% elif user_role == 'dispatcher' %}
+          <div class="layui-col-md3"><a href="{% url 'dispatch:list' %}" class="dash-card layui-bg-cyan"><i class="layui-icon layui-icon-list"></i><p>调度工单</p></a></div>
+          <div class="layui-col-md3"><a href="{% url 'dispatch:add' %}" class="dash-card layui-bg-green"><i class="layui-icon layui-icon-add-1"></i><p>新建工单</p></a></div>
+          <div class="layui-col-md3"><a href="{% url 'faults:list' %}" class="dash-card layui-bg-orange"><i class="layui-icon layui-icon-face-surprised"></i><p>故障管理</p></a></div>
+          <div class="layui-col-md3"><a href="{% url 'stats:usage_duration' %}" class="dash-card layui-bg-blue"><i class="layui-icon layui-icon-chart"></i><p>统计分析</p></a></div>
+          {% else %}
+          <div class="layui-col-md3"><a href="{% url 'bikes:map' %}" class="dash-card layui-bg-cyan"><i class="layui-icon layui-icon-location"></i><p>单车地图</p></a></div>
+          <div class="layui-col-md3"><a href="{% url 'faults:report' %}" class="dash-card layui-bg-orange"><i class="layui-icon layui-icon-face-surprised"></i><p>上报故障</p></a></div>
+          <div class="layui-col-md3"><a href="{% url 'violations:list' %}" class="dash-card layui-bg-red"><i class="layui-icon layui-icon-form"></i><p>违规记录</p></a></div>
+          <div class="layui-col-md3"><a href="{% url 'stats:usage_duration' %}" class="dash-card layui-bg-blue"><i class="layui-icon layui-icon-chart"></i><p>骑行统计</p></a></div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

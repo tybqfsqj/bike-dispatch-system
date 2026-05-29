@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}路线规划{% endblock %}
+{% block content %}
+<div class="layui-row layui-col-space15">
+  <div class="layui-col-md3">
+    <div class="layui-card">
+      <div class="layui-card-header">工单信息</div>
+      <div class="layui-card-body" style="padding:10px 15px;">
+        <table class="layui-table" lay-size="sm">
+          <tr><td>工单编号</td><td style="word-break:break-all;">{{ order.order_no }}</td></tr>
+          <tr><td>工单类型</td><td>{{ order.get_order_type_display }}</td></tr>
+          <tr><td>优先级</td><td>{{ order.get_priority_display }}</td></tr>
+          <tr><td>执行人</td><td>{{ order.assigned_to.real_name|default:order.assigned_to.username|default:"-" }}</td></tr>
+          {% if order.source_zone %}<tr><td>来源区域</td><td>{{ order.source_zone.name }}</td></tr>{% endif %}
+          {% if order.target_zone %}<tr><td>目标区域</td><td>{{ order.target_zone.name }}</td></tr>{% endif %}
+          <tr><td>涉及单车</td><td>{{ order.bikes.count }} 辆</td></tr>
+        </table>
+        <div style="margin-top:12px;font-size:13px;">
+          <div style="font-weight:bold;margin-bottom:6px;">图例</div>
+          <div style="display:flex;align-items:center;margin-bottom:5px;">
+            <span style="width:14px;height:14px;background:#1890ff;opacity:0.7;display:inline-block;margin-right:7px;border-radius:2px;"></span>来源区域
+          </div>
+          <div style="display:flex;align-items:center;margin-bottom:5px;">
+            <span style="width:14px;height:14px;background:#52c41a;opacity:0.7;display:inline-block;margin-right:7px;border-radius:2px;"></span>目标区域
+          </div>
+          <div style="display:flex;align-items:center;margin-bottom:5px;">
+            <span style="width:14px;height:14px;background:#fa8c16;border-radius:50%;display:inline-block;margin-right:7px;"></span>涉及单车
+          </div>
+          <div style="display:flex;align-items:center;margin-bottom:5px;">
+            <span style="width:14px;height:14px;background:#1890ff;border-radius:50%;display:inline-block;margin-right:7px;"></span>调度员位置
+          </div>
+          <div style="display:flex;align-items:center;">
+            <span style="width:14px;height:3px;background:#ff7a00;display:inline-block;margin-right:7px;"></span>调度流向
+          </div>
+        </div>
+        <div style="margin-top:15px;">
+          <a href="{% url "dispatch:detail" order.pk %}" class="layui-btn layui-btn-sm layui-btn-primary" style="width:100%;text-align:center;">返回详情</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="layui-col-md9">
+    <div class="layui-card">
+      <div class="layui-card-header">路线规划 — {{ order.order_no }}</div>
+      <div class="layui-card-body" style="padding:0;">
+        <div id="route-map" style="width:100%;height:580px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+var sourceZone = {{ source_zone_json|safe }};
+var targetZone = {{ target_zone_json|safe }};
+var bikes = {{ bikes_json|safe }};
+var targetLat = {{ target_lat|default:"null" }};
+var targetLng = {{ target_lng|default:"null" }};
+var staffLat = {{ staff_lat|default:"null" }};
+var staffLng = {{ staff_lng|default:"null" }};
+
+function initRouteMap() {
+  var map = new BMapGL.Map("route-map");
+  map.centerAndZoom(new BMapGL.Point(116.404, 39.915), 13);
+  map.enableScrollWheelZoom(true);
+  var allPoints = [];
+
+  function drawZone(zone, color) {
+    if (!zone || !zone.boundary || zone.boundary.length < 3) return;
+    var pts = zone.boundary.map(function(p) { return new BMapGL.Point(p.lng, p.lat); });
+    var poly = new BMapGL.Polygon(pts, {
+      strokeColor: color, strokeWeight: 2, strokeOpacity: 0.9,
+      fillColor: color, fillOpacity: 0.15
+    });
+    map.addOverlay(poly);
+    pts.forEach(function(p) { allPoints.push(p); });
+    if (zone.center_lat && zone.center_lng) {
+      var cp = new BMapGL.Point(zone.center_lng, zone.center_lat);
+      var label = new BMapGL.Label(zone.name, { position: cp, offset: new BMapGL.Size(0, -8) });
+      label.setStyle({ color: color, fontSize: "12px", border: "1px solid " + color,
+        padding: "2px 6px", borderRadius: "3px", background: "#fff" });
+      map.addOverlay(label);
+    }
+  }
+
+  drawZone(sourceZone, "#1890ff");
+  drawZone(targetZone, "#52c41a");
+
+  if (sourceZone && sourceZone.center_lat && targetZone && targetZone.center_lat) {
+    var sp = new BMapGL.Point(sourceZone.center_lng, sourceZone.center_lat);
+    var tp = new BMapGL.Point(targetZone.center_lng, targetZone.center_lat);
+    map.addOverlay(new BMapGL.Polyline([sp, tp], {
+      strokeColor: "#ff7a00", strokeWeight: 2, strokeOpacity: 0.8, strokeStyle: "dashed"
+    }));
+  }
+
+  bikes.forEach(function(b) {
+    var pt = new BMapGL.Point(b.lng, b.lat);
+    var marker = new BMapGL.Marker(pt);
+    var infoWin = new BMapGL.InfoWindow("单车编号：" + b.bike_no);
+    marker.addEventListener("click", function() { map.openInfoWindow(infoWin, pt); });
+    map.addOverlay(marker);
+    allPoints.push(pt);
+  });
+
+  if (staffLat && staffLng) {
+    var staffPt = new BMapGL.Point(staffLng, staffLat);
+    map.addOverlay(new BMapGL.Marker(staffPt));
+    var staffLabel = new BMapGL.Label("调度员", { position: staffPt, offset: new BMapGL.Size(0, -30) });
+    staffLabel.setStyle({ color: "#1890ff", fontSize: "12px", border: "1px solid #1890ff",
+      padding: "2px 6px", borderRadius: "3px", background: "#fff" });
+    map.addOverlay(staffLabel);
+    allPoints.push(staffPt);
+  }
+
+  if (targetLat && targetLng) {
+    var targetPt = new BMapGL.Point(targetLng, targetLat);
+    allPoints.push(targetPt);
+    if (staffLat && staffLng) {
+      var origin = new BMapGL.Point(staffLng, staffLat);
+      var driving = new BMapGL.DrivingRoute(map, { renderOptions: { map: map, autoViewport: false } });
+      driving.search(origin, targetPt);
+    }
+  }
+
+  if (allPoints.length > 0) {
+    map.setViewport(allPoints);
+  } else if (targetLat && targetLng) {
+    map.centerAndZoom(new BMapGL.Point(targetLng, targetLat), 15);
+  }
+}
+</script>
+<script src="https://api.map.baidu.com/api?v=1.0&type=webgl&ak={{ BAIDU_MAP_AK }}&callback=initRouteMap"></script>
+<script src="https://api.map.baidu.com/library/DrivingRoute/1.4/src/DrivingRoute_min.js"></script>
+{% endblock %}

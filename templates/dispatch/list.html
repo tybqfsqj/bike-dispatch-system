@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block title %}调度工单{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">调度工单
+    {% if user_role == 'dispatcher' or user_role == 'operations' %}
+    <a href="{% url 'dispatch:add' %}" class="layui-btn layui-btn-sm layui-btn-normal" style="float:right;"><i class="layui-icon layui-icon-add-1"></i> 新建工单</a>
+    {% endif %}
+  </div>
+  <div class="layui-card-body">
+    <form method="get" class="layui-form layui-row layui-col-space10" style="margin-bottom:15px;">
+      <div class="layui-col-md3">
+        <input type="text" name="order_no" value="{{ order_no }}" placeholder="工单编号" class="layui-input">
+      </div>
+      <div class="layui-col-md2">
+        <select name="status" class="layui-select">
+          <option value="">全部状态</option>
+          {% for val,label in status_choices %}
+          <option value="{{ val }}" {% if status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="layui-col-md2">
+        <select name="order_type" class="layui-select">
+          <option value="">全部类型</option>
+          {% for val,label in type_choices %}
+          <option value="{{ val }}" {% if order_type == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="layui-col-md2">
+        <select name="priority" class="layui-select">
+          <option value="">全部优先级</option>
+          {% for val,label in priority_choices %}
+          <option value="{{ val }}" {% if priority == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="layui-col-md2">
+        <button class="layui-btn" type="submit"><i class="layui-icon layui-icon-search"></i> 搜索</button>
+        <a href="{% url 'dispatch:list' %}" class="layui-btn layui-btn-primary">重置</a>
+      </div>
+    </form>
+    <table class="layui-table">
+      <thead><tr><th>工单编号</th><th>类型</th><th>优先级</th><th>状态</th><th>创建人</th><th>执行人</th><th>创建时间</th><th>操作</th>
+      </tr></thead>
+      <tbody>
+        {% for o in page %}
+        <tr>
+          <td><a href="{% url 'dispatch:detail' o.pk %}">{{ o.order_no }}</a></td>
+          <td>{{ o.get_order_type_display }}</td>
+          <td><span class="layui-badge {% if o.priority == 'high' %}layui-bg-red{% elif o.priority == 'medium' %}layui-bg-orange{% else %}layui-bg-green{% endif %}">{{ o.get_priority_display }}</span></td>
+          <td><span class="layui-badge {% if o.status == 'completed' %}layui-bg-green{% elif o.status == 'cancelled' %}layui-bg-gray{% else %}layui-bg-blue{% endif %}">{{ o.get_status_display }}</span></td>
+          <td>{{ o.created_by.username|default:'-' }}</td>
+          <td>{{ o.assigned_to.username|default:'-' }}</td>
+          <td>{{ o.created_at|date:"Y-m-d H:i" }}</td>
+          <td>
+            <a href="{% url 'dispatch:detail' o.pk %}" class="layui-btn layui-btn-xs layui-btn-normal">详情</a>
+            {% if user_role == 'dispatcher' or user_role == 'operations' %}
+            <a href="{% url 'dispatch:edit' o.pk %}" class="layui-btn layui-btn-xs">编辑</a>
+            <form method="post" action="{% url 'dispatch:delete' o.pk %}" style="display:inline;" onsubmit="return confirm('确认删除？')">
+              {% csrf_token %}
+              <button class="layui-btn layui-btn-xs layui-btn-danger" type="submit">删除</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" style="text-align:center;">暂无数据</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include 'partials/pagination.html' %}
+  </div>
+</div>
+{% endblock %}

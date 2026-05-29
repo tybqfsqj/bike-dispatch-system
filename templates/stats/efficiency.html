@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}运维效率{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">运维人员效率统计</div>
+  <div class="layui-card-body"><div id="chart-eff" style="height:420px;"></div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/echarts.min.js' %}"></script>
+<script>
+fetch("/stats/api/efficiency/").then(r=>r.json()).then(d=>{
+  var names=d.staff.map(s=>s.name);
+  var totals=d.staff.map(s=>s.total);
+  var dones=d.staff.map(s=>s.done);
+  var rates=d.staff.map(s=>s.rate);
+  echarts.init(document.getElementById("chart-eff")).setOption({
+    tooltip:{trigger:"axis"},legend:{data:["总工单","已完成","完成率(%)"]},
+    grid:{left:"3%",right:"6%",bottom:"3%",containLabel:true},
+    xAxis:{type:"category",data:names},
+    yAxis:[{type:"value",name:"工单数",minInterval:1},{type:"value",name:"完成率(%)",max:100,splitLine:{show:false}}],
+    series:[
+      {name:"总工单",type:"bar",data:totals,itemStyle:{color:"#1E9FFF"}},
+      {name:"已完成",type:"bar",data:dones,itemStyle:{color:"#5cb85c"}},
+      {name:"完成率(%)",type:"line",yAxisIndex:1,data:rates,smooth:true,itemStyle:{color:"#FF5722"}}
+    ]
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,1 @@
+total=9 outside=0 inside=9

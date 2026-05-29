@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block title %}单车定位 - {{ bike.bike_no }}{% endblock %}
+{% block extra_head %}
+<style>#locate-map{width:100%;height:calc(100vh - 200px);}</style>
+{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">单车定位：{{ bike.bike_no }}
+    <span class="layui-badge {% if bike.status == 'available' %}layui-bg-green{% elif bike.status == 'fault' %}layui-bg-red{% else %}layui-bg-orange{% endif %}" style="margin-left:8px;">{{ bike.get_status_display }}</span>
+    <span id="zone-label" style="margin-left:12px;color:#666;">当前区域：{{ bike.parking_zone.name|default:"未分配" }}</span>
+    <span style="float:right;">
+      <button id="btn-confirm" class="layui-btn layui-btn-sm layui-btn-danger" style="display:none;" onclick="confirmLocate()">确认定位到此处</button>
+      <a href="{% url 'bikes:list' %}" class="layui-btn layui-btn-sm layui-btn-primary" style="margin-left:6px;">返回列表</a>
+    </span>
+  </div>
+  <div class="layui-card-body" style="padding:0;"><div id="locate-map"></div></div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+var currentPt = null;
+var updateUrl = "{% url 'bikes:locate_update' bike.pk %}";
+var csrfToken = "{{ csrf_token }}";
+
+function initMap() {
+  var map = new BMapGL.Map('locate-map');
+  var pt = new BMapGL.Point({{ bike.longitude }}, {{ bike.latitude }});
+  map.centerAndZoom(pt, 16);
+  map.enableScrollWheelZoom(true);
+  var marker = new BMapGL.Marker(pt);
+  map.addOverlay(marker);
+  var info = new BMapGL.InfoWindow('<b>{{ bike.bike_no }}</b><br>型号：{{ bike.model }}<br>状态：{{ bike.get_status_display }}<br>停车区：{{ bike.parking_zone.name|default:"未分配" }}', {width:200, title:'单车信息'});
+  map.openInfoWindow(info, pt);
+
+  map.addEventListener('click', function(e) {
+    currentPt = e.latlng;
+    marker.setPosition(new BMapGL.Point(currentPt.lng, currentPt.lat));
+    document.getElementById('btn-confirm').style.display = 'inline-block';
+  });
+}
+
+function confirmLocate() {
+  if (!currentPt) return;
+  fetch(updateUrl, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrfToken},
+    body: JSON.stringify({lat: currentPt.lat, lng: currentPt.lng})
+  })
+  .then(function(r){ return r.json(); })
+  .then(function(data) {
+    if (data.success) {
+      var label = data.zone_name ? data.zone_name : '未分配';
+      document.getElementById('zone-label').textContent = '当前区域：' + label;
+      document.getElementById('btn-confirm').style.display = 'none';
+      layer.msg(data.zone_name ? '已更新，停车区：' + data.zone_name : '已更新坐标，未匹配到停车区');
+    } else {
+      layer.msg('更新失败：' + (data.error || '未知错误'));
+    }
+  });
+}
+</script>
+<script src="https://api.map.baidu.com/api?v=1.0&type=webgl&ak={{ BAIDU_MAP_AK }}&callback=initMap"></script>
+{% endblock %}

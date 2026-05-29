@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}{{ action }}{% endblock %}
+{% block extra_head %}
+<style>
+#boundary-map { width: 100%; height: 380px; margin-top: 8px; border: 1px solid #e2e2e2; border-radius: 4px; }
+#boundary-tip { font-size: 12px; color: #999; margin-top: 4px; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">{{ action }}
+    <a href="{% url "bikes:zone_list" %}" class="layui-btn layui-btn-sm layui-btn-primary" style="float:right;">返回列表</a>
+  </div>
+  <div class="layui-card-body">
+    <form method="post" class="layui-form" style="max-width:680px;" id="zone-form">
+      {% csrf_token %}
+      {% for field in form %}
+        {% if field.html_name == "center_lat" or field.html_name == "center_lng" or field.html_name == "boundary" %}
+          {{ field }}
+        {% else %}
+        <div class="layui-form-item">
+          <label class="layui-form-label">{{ field.label }}</label>
+          <div class="layui-input-block">
+            {{ field }}
+            {% if field.errors %}<div class="layui-form-mid layui-word-aux" style="color:red;">{{ field.errors.0 }}</div>{% endif %}
+          </div>
+        </div>
+        {% endif %}
+      {% endfor %}
+
+      <!-- 收费标准说明 -->
+      <div class="layui-form-item">
+        <label class="layui-form-label" style="width:auto;padding-right:8px;"></label>
+        <div class="layui-input-block" style="margin-left:0;">
+          <span style="font-size:12px;color:#999;">常用标准：1.5元/公里、2元/公里、2.5元/公里</span>
+        </div>
+      </div>
+
+      <!-- 边界绘制 -->
+      <div class="layui-form-item">
+        <label class="layui-form-label">停放点边界</label>
+        <div class="layui-input-block">
+          <button type="button" class="layui-btn layui-btn-sm layui-btn-normal" id="btn-draw-boundary">
+            <i class="layui-icon layui-icon-edit"></i> 开始绘制边界
+          </button>
+          <button type="button" class="layui-btn layui-btn-sm layui-btn-warm" id="btn-finish-boundary" style="display:none;">
+            完成绘制
+          </button>
+          <button type="button" class="layui-btn layui-btn-sm layui-btn-danger" id="btn-clear-boundary" style="display:none;">
+            清除边界
+          </button>
+          <span id="boundary-status" style="margin-left:10px;font-size:13px;color:#666;">
+            {% if form.instance.boundary %}已有边界数据{% else %}未绘制{% endif %}
+          </span>
+          <div id="boundary-map"></div>
+          <div id="boundary-tip">点击"开始绘制"后在地图上依次点击添加顶点，点击"完成绘制"结束</div>
+        </div>
+      </div>
+
+      <!-- 中心坐标 -->
+      <div class="layui-form-item">
+        <label class="layui-form-label">中心坐标</label>
+        <div class="layui-input-block">
+          <button type="button" class="layui-btn layui-btn-sm" id="btn-pick-center">
+            <i class="layui-icon layui-icon-location"></i> 地图选点
+          </button>
+          <span id="coord-display" style="margin-left:10px;font-size:13px;color:#666;">
+            {% if form.instance.center_lat %}已选：{{ form.instance.center_lat }}, {{ form.instance.center_lng }}{% else %}未选择（可绘制边界自动计算，或手动选点）{% endif %}
+          </span>
+        </div>
+      </div>
+
+      <div class="layui-form-item"><div class="layui-input-block">
+        <button class="layui-btn" type="submit" id="btn-submit">保存</button>
+        <a href="{% url "bikes:zone_list" %}" class="layui-btn layui-btn-primary">取消</a>
+      </div></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+layui.use(['form', 'layer'], function () {
+  layui.form.render();
+});
+
+var bMap = null;
+var isDrawing = false;
+var drawingPts = [];       // 当前正在绘制的顶点
+var drawingMarkers = [];   // 顶点标记
+var drawingPolyline = null;
+var currentPolygon = null;
+var previewLine = null;    // 鼠标移动时的预览线
+
+window.initZoneFormMap = function() {
+  bMap = new BMapGL.Map('boundary-map');
+  var initLat = parseFloat(document.getElementById('id_center_lat').value) || 39.915;
+  var initLng = parseFloat(document.getElementById('id_center_lng').value) || 116.404;
+  bMap.centerAndZoom(new BMapGL.Point(initLng, initLat), 14);
+  bMap.enableScrollWheelZoom(true);
+
+  // 已有边界则渲染
+  var boundaryVal = document.getElementById('id_boundary').value;
+  if (boundaryVal) {
+    try {
+      var pts = JSON.parse(boundaryVal);
+      if (pts && pts.length >= 3) {
+        currentPolygon = new BMapGL.Polygon(
+          pts.map(function(p){ return new BMapGL.Point(p.lng, p.lat); }),
+          {strokeColor:'#1E9FFF', fillColor:'#1E9FFF', fillOpacity:0.2}
+        );
+        bMap.addOverlay(currentPolygon);
+        document.getElementById('btn-clear-boundary').style.display = '';
+      }
+    } catch(e) {}
+  }
+
+  // 地图点击：绘制模式下添加顶点
+  bMap.addEventListener('click', function(e) {
+    if (!isDrawing) return;
+    var lat = e.latlng.lat;
+    var lng = e.latlng.lng;
+    drawingPts.push({lat: lat, lng: lng});
+
+    // 顶点标记
+    var marker = new BMapGL.Marker(new BMapGL.Point(lng, lat), {
+      icon: new BMapGL.Icon('https://api.map.baidu.com/images/marker_red_sprite.png', new BMapGL.Size(11, 11), {anchor: new BMapGL.Size(5, 5)})
+    });
+    bMap.addOverlay(marker);
+    drawingMarkers.push(marker);
+
+    // 更新折线预览
+    if (drawingPolyline) bMap.removeOverlay(drawingPolyline);
+    if (drawingPts.length >= 2) {
+      drawingPolyline = new BMapGL.Polyline(
+        drawingPts.map(function(p){ return new BMapGL.Point(p.lng, p.lat); }),
+        {strokeColor:'#FF5722', strokeWeight:2}
+      );
+      bMap.addOverlay(drawingPolyline);
+    }
+
+    document.getElementById('boundary-status').textContent = '绘制中（已' + drawingPts.length + '个顶点，点击"完成绘制"结束）';
+    if (drawingPts.length >= 3) {
+      document.getElementById('btn-finish-boundary').style.display = '';
+    }
+  });
+
+  document.getElementById('btn-draw-boundary').addEventListener('click', function() {
+    // 清除旧数据
+    clearDrawing();
+    if (currentPolygon) { bMap.removeOverlay(currentPolygon); currentPolygon = null; }
+    isDrawing = true;
+    bMap.setDefaultCursor('crosshair');
+    document.getElementById('boundary-status').textContent = '绘制中（在地图上点击添加顶点）';
+    document.getElementById('btn-finish-boundary').style.display = 'none';
+    document.getElementById('btn-clear-boundary').style.display = 'none';
+  });
+
+  document.getElementById('btn-finish-boundary').addEventListener('click', function() {
+    if (drawingPts.length < 3) {
+      alert('至少需要3个顶点');
+      return;
+    }
+    finishDrawing();
+  });
+
+  document.getElementById('btn-clear-boundary').addEventListener('click', function() {
+    clearDrawing();
+    if (currentPolygon) { bMap.removeOverlay(currentPolygon); currentPolygon = null; }
+    document.getElementById('id_boundary').value = '';
+    document.getElementById('id_center_lat').value = '';
+    document.getElementById('id_center_lng').value = '';
+    document.getElementById('boundary-status').textContent = '未绘制';
+    document.getElementById('coord-display').textContent = '未选择';
+    document.getElementById('btn-clear-boundary').style.display = 'none';
+    document.getElementById('btn-finish-boundary').style.display = 'none';
+  });
+
+  document.getElementById('btn-pick-center').addEventListener('click', function() {
+    var mapHtml = '<div id="picker-map-inner" style="width:100%;height:420px;"></div>'
+      + '<div style="padding:8px 12px;background:#f5f5f5;font-size:13px;color:#666;">'
+      + '点击地图选择中心坐标，当前：<span id="picker-coord-tip">未选择</span></div>';
+    var pickedLat = null, pickedLng = null, pickerMap = null, pickerMarker = null;
+    layui.layer.open({
+      type: 1,
+      title: '地图选点',
+      content: mapHtml,
+      area: ['680px', '520px'],
+      btn: ['确定', '取消'],
+      yes: function(index) {
+        if (pickedLat === null) { layui.layer.msg('请先在地图上点击选择位置'); return; }
+        document.getElementById('id_center_lat').value = pickedLat;
+        document.getElementById('id_center_lng').value = pickedLng;
+        document.getElementById('coord-display').textContent = '已选：' + pickedLat + ', ' + pickedLng;
+        layui.layer.close(index);
+      },
+      success: function() {
+        pickerMap = new BMapGL.Map('picker-map-inner');
+        var lat0 = parseFloat(document.getElementById('id_center_lat').value) || 39.915;
+        var lng0 = parseFloat(document.getElementById('id_center_lng').value) || 116.404;
+        pickerMap.centerAndZoom(new BMapGL.Point(lng0, lat0), 14);
+        pickerMap.enableScrollWheelZoom(true);
+        if (document.getElementById('id_center_lat').value) {
+          pickerMarker = new BMapGL.Marker(new BMapGL.Point(lng0, lat0));
+          pickerMap.addOverlay(pickerMarker);
+          pickedLat = lat0; pickedLng = lng0;
+          document.getElementById('picker-coord-tip').textContent = lat0.toFixed(7) + ', ' + lng0.toFixed(7);
+        }
+        pickerMap.addEventListener('click', function(e) {
+          pickedLat = parseFloat(e.latlng.lat.toFixed(7));
+          pickedLng = parseFloat(e.latlng.lng.toFixed(7));
+          document.getElementById('picker-coord-tip').textContent = pickedLat + ', ' + pickedLng;
+          if (pickerMarker) pickerMap.removeOverlay(pickerMarker);
+          pickerMarker = new BMapGL.Marker(new BMapGL.Point(pickedLng, pickedLat));
+          pickerMap.addOverlay(pickerMarker);
+        });
+        setTimeout(function() { pickerMap.resize(); }, 100);
+      }
+    });
+  });
+};
+
+function clearDrawing() {
+  isDrawing = false;
+  bMap.setDefaultCursor('default');
+  drawingMarkers.forEach(function(m){ bMap.removeOverlay(m); });
+  drawingMarkers = [];
+  if (drawingPolyline) { bMap.removeOverlay(drawingPolyline); drawingPolyline = null; }
+  drawingPts = [];
+}
+
+function calcCentroid(pts) {
+  var n = pts.length;
+  if (n < 3) {
+    return {
+      lat: pts.reduce(function(s,p){return s+p.lat;},0)/n,
+      lng: pts.reduce(function(s,p){return s+p.lng;},0)/n
+    };
+  }
+  var area = 0, clat = 0, clng = 0;
+  for (var i = 0; i < n; i++) {
+    var j = (i + 1) % n;
+    var cross = pts[i].lng * pts[j].lat - pts[j].lng * pts[i].lat;
+    area += cross;
+    clat += (pts[i].lat + pts[j].lat) * cross;
+    clng += (pts[i].lng + pts[j].lng) * cross;
+  }
+  area /= 2;
+  if (Math.abs(area) < 1e-12) {
+    return {
+      lat: pts.reduce(function(s,p){return s+p.lat;},0)/n,
+      lng: pts.reduce(function(s,p){return s+p.lng;},0)/n
+    };
+  }
+  return {lat: clat / (6 * area), lng: clng / (6 * area)};
+}
+
+function finishDrawing() {
+  var pts = drawingPts.slice();
+  clearDrawing();
+
+  // 绘制多边形
+  currentPolygon = new BMapGL.Polygon(
+    pts.map(function(p){ return new BMapGL.Point(p.lng, p.lat); }),
+    {strokeColor:'#1E9FFF', fillColor:'#1E9FFF', fillOpacity:0.2}
+  );
+  bMap.addOverlay(currentPolygon);
+
+  // 写入隐藏字段
+  document.getElementById('id_boundary').value = JSON.stringify(pts);
+
+  // 计算质心
+  var center = calcCentroid(pts);
+  var clat = Math.round(center.lat * 1e7) / 1e7;
+  var clng = Math.round(center.lng * 1e7) / 1e7;
+  document.getElementById('id_center_lat').value = clat;
+  document.getElementById('id_center_lng').value = clng;
+  document.getElementById('coord-display').textContent = '已选：' + clat + ', ' + clng;
+  document.getElementById('boundary-status').textContent = '已绘制（' + pts.length + ' 个顶点）';
+  document.getElementById('btn-clear-boundary').style.display = '';
+  document.getElementById('btn-finish-boundary').style.display = 'none';
+}
+</script>
+<script src="https://api.map.baidu.com/api?v=1.0&type=webgl&ak={{ BAIDU_MAP_AK }}&callback=initZoneFormMap"></script>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block title %}单车管理{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">单车管理
+    <a href="{% url 'bikes:add' %}" class="layui-btn layui-btn-sm layui-btn-normal" style="float:right;">
+      <i class="layui-icon layui-icon-add-1"></i> 添加单车
+    </a>
+    {% if user_role == 'supervisor' or user_role == 'operations' %}
+    <a href="{% url 'stats:export_bikes' %}" class="layui-btn layui-btn-sm" style="float:right;margin-right:8px;">
+      <i class="layui-icon layui-icon-download-circle"></i> 导出Excel
+    </a>
+    {% endif %}
+  </div>
+  <div class="layui-card-body">
+    <form method="get" class="layui-form layui-row layui-col-space10" style="margin-bottom:15px;">
+      <div class="layui-col-md3">
+        <input type="text" name="bike_no" value="{{ bike_no }}" placeholder="单车编号" class="layui-input">
+      </div>
+      <div class="layui-col-md2">
+        <select name="status" class="layui-select">
+          <option value="">全部状态</option>
+          {% for val,label in status_choices %}
+          <option value="{{ val }}" {% if status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="layui-col-md2">
+        <input type="text" name="region" value="{{ region }}" placeholder="所属区域" class="layui-input">
+      </div>
+      <div class="layui-col-md2">
+        <button class="layui-btn" type="submit"><i class="layui-icon layui-icon-search"></i> 搜索</button>
+        <a href="{% url 'bikes:list' %}" class="layui-btn layui-btn-primary">重置</a>
+      </div>
+    </form>
+    <table class="layui-table">
+      <thead><tr>
+        <th>编号</th><th>型号</th><th>状态</th><th>区域</th><th>购入日期</th><th>操作</th>
+      </tr></thead>
+      <tbody>
+        {% for bike in page %}
+        <tr>
+          <td>{{ bike.bike_no }}</td>
+          <td>{{ bike.model }}</td>
+          <td><span class="layui-badge {% if bike.status == 'available' %}layui-bg-green{% elif bike.status == 'fault' %}layui-bg-red{% else %}layui-bg-orange{% endif %}">{{ bike.get_status_display }}</span></td>
+          <td>{{ bike.parking_zone.region|default:bike.region }}</td>
+          <td>{{ bike.purchase_date }}</td>
+          <td>
+            <a href="{% url 'bikes:locate' bike.pk %}" class="layui-btn layui-btn-xs layui-btn-normal">定位</a>
+            <a href="{% url 'bikes:edit' bike.pk %}" class="layui-btn layui-btn-xs">编辑</a>
+            <form method="post" action="{% url 'bikes:delete' bike.pk %}" style="display:inline;" onsubmit="return confirm('确认删除？')">
+              {% csrf_token %}
+              <button class="layui-btn layui-btn-xs layui-btn-danger" type="submit">删除</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" style="text-align:center;">暂无数据</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include 'partials/pagination.html' %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends 'base.html' %}
+{% block title %}单车分布地图{% endblock %}
+{% block extra_head %}
+<style>
+#bike-map{width:100%;height:calc(100vh - 160px);}
+.map-legend{position:absolute;bottom:30px;right:10px;background:rgba(255,255,255,.9);padding:8px 12px;border-radius:4px;font-size:12px;z-index:999;box-shadow:0 1px 4px rgba(0,0,0,.2);}
+.map-legend i{display:inline-block;width:18px;height:18px;border-radius:50%;margin-right:4px;vertical-align:middle;background-size:contain;}
+</style>
+{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">单车分布地图
+    <span class="layui-badge layui-bg-green" style="margin-left:8px;" id="bike-count">加载中...</span>
+  </div>
+  <div class="layui-card-body" style="padding:0;position:relative;">
+    <div id="bike-map"></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+var bikesData = {{ bikes_json|safe }};
+var zonesData = {{ zones_json|safe }};
+document.getElementById('bike-count').innerText = '共 ' + bikesData.length + ' 辆';
+var statusColor = {available:'#5cb85c', in_use:'#f0ad4e', fault:'#d9534f', dispatched:'#5bc0de', retired:'#777'};
+var statusLabel = {available:'可用', in_use:'使用中', fault:'故障', dispatched:'调度中', retired:'报废'};
+
+function initMap() {
+  var map = new BMapGL.Map('bike-map');
+  if (bikesData.length > 0) {
+    map.centerAndZoom(new BMapGL.Point(bikesData[0].lng, bikesData[0].lat), 13);
+  } else {
+    map.centerAndZoom(new BMapGL.Point(116.404, 39.915), 12);
+  }
+  map.enableScrollWheelZoom(true);
+
+  // 绘制停车区多边形
+  zonesData.forEach(function(z) {
+    var pts;
+    try { pts = typeof z.boundary === 'string' ? JSON.parse(z.boundary) : z.boundary; } catch(e) { pts = null; }
+
+    var zoneInfo = new BMapGL.InfoWindow(
+      '<b>' + z.name + '</b><br>容量：' + z.capacity + ' 辆',
+      {width:160, title:'停车区信息'}
+    );
+
+    if (pts && pts.length >= 3) {
+      var polygon = new BMapGL.Polygon(
+        pts.map(function(p){ return new BMapGL.Point(p.lng, p.lat); }),
+        {strokeColor:'#3388ff', strokeWeight:2, strokeOpacity:.8, fillColor:'#3388ff', fillOpacity:.12}
+      );
+      map.addOverlay(polygon);
+
+      var clat = pts.reduce(function(s,p){return s+p.lat;},0)/pts.length;
+      var clng = pts.reduce(function(s,p){return s+p.lng;},0)/pts.length;
+      var label = new BMapGL.Label(z.name, {
+        position: new BMapGL.Point(clng, clat),
+        offset: new BMapGL.Size(-20, -10)
+      });
+      label.setStyle({
+        color:'#1a6fc4', fontSize:'12px', fontWeight:'bold',
+        border:'1px solid #3388ff', borderRadius:'3px',
+        padding:'2px 6px', background:'rgba(255,255,255,.85)'
+      });
+      map.addOverlay(label);
+      polygon.addEventListener('click', function(e){
+        map.openInfoWindow(zoneInfo, e.latlng || new BMapGL.Point(clng, clat));
+      });
+    } else if (z.center_lat && z.center_lng) {
+      // 无边界但有中心坐标，用圆圈标记显示
+      var pt = new BMapGL.Point(z.center_lng, z.center_lat);
+      var circle = new BMapGL.Circle(pt, 80, {
+        strokeColor:'#3388ff', strokeWeight:2, strokeOpacity:.8,
+        fillColor:'#3388ff', fillOpacity:.12
+      });
+      map.addOverlay(circle);
+      var label = new BMapGL.Label(z.name, {
+        position: pt,
+        offset: new BMapGL.Size(-20, -10)
+      });
+      label.setStyle({
+        color:'#1a6fc4', fontSize:'12px', fontWeight:'bold',
+        border:'1px solid #3388ff', borderRadius:'3px',
+        padding:'2px 6px', background:'rgba(255,255,255,.85)'
+      });
+      map.addOverlay(label);
+      circle.addEventListener('click', function(e){
+        map.openInfoWindow(zoneInfo, pt);
+      });
+    }
+  });
+
+  // 点在多边形内判断（射线法）
+  function pointInPolygon(lat, lng, pts) {
+    var n = pts.length, inside = false, j = n - 1;
+    for (var i = 0; i < n; i++) {
+      var xi = pts[i].lng, yi = pts[i].lat;
+      var xj = pts[j].lng, yj = pts[j].lat;
+      if (((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / (yj - yi + 1e-12) + xi))
+        inside = !inside;
+      j = i;
+    }
+    return inside;
+  }
+
+  // 预解析停车区边界
+  var zoneBoundaries = [];
+  zonesData.forEach(function(z) {
+    var pts;
+    try { pts = typeof z.boundary === 'string' ? JSON.parse(z.boundary) : z.boundary; } catch(e) { pts = []; }
+    if (pts && pts.length >= 3) zoneBoundaries.push({name: z.name, pts: pts});
+  });
+
+  // 根据坐标实时计算所在停车区
+  function getZoneName(lat, lng) {
+    for (var i = 0; i < zoneBoundaries.length; i++) {
+      if (pointInPolygon(lat, lng, zoneBoundaries[i].pts)) return zoneBoundaries[i].name;
+    }
+    return '未分配';
+  }
+
+  // 绘制单车标记
+  bikesData.forEach(function(b) {
+    var pt = new BMapGL.Point(b.lng, b.lat);
+    var marker = new BMapGL.Marker(pt);
+    var zoneName = getZoneName(b.lat, b.lng);
+    var info = new BMapGL.InfoWindow(
+      '<b>' + b.bike_no + '</b><br>状态：' + (statusLabel[b.status]||b.status) + '<br>停车区：' + zoneName,
+      {width:180, title:'单车信息'}
+    );
+    marker.addEventListener('click', function(){ map.openInfoWindow(info, pt); });
+    map.addOverlay(marker);
+
+    var label = new BMapGL.Label(b.bike_no, {
+      position: pt,
+      offset: new BMapGL.Size(14, -8)
+    });
+    label.setStyle({
+      color: '#333', fontSize: '11px',
+      border: '1px solid ' + (statusColor[b.status] || '#888'),
+      borderRadius: '3px', padding: '1px 4px',
+      background: 'rgba(255,255,255,0.9)',
+      whiteSpace: 'nowrap', pointerEvents: 'none'
+    });
+    map.addOverlay(label);
+  });
+}
+</script>
+<script src="https://api.map.baidu.com/api?v=1.0&type=webgl&ak={{ BAIDU_MAP_AK }}&callback=initMap"></script>
+{% endblock %}

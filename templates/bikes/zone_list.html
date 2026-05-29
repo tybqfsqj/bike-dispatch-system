@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}停放点管理{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">停放点管理
+    <a href="{% url "bikes:zone_add" %}" class="layui-btn layui-btn-sm layui-btn-normal" style="float:right;">+ 新增停放点</a>
+  </div>
+  <div class="layui-card-body">
+    <form method="get" class="layui-form layui-row layui-col-space10" style="margin-bottom:15px;">
+      <div class="layui-col-md4"><input name="q" value="{{ q }}" placeholder="搜索名称" class="layui-input"></div>
+      <div class="layui-col-md2"><button class="layui-btn" type="submit">搜索</button>
+        <a href="{% url "bikes:zone_list" %}" class="layui-btn layui-btn-primary">重置</a></div>
+    </form>
+    <table class="layui-table">
+      <thead><tr><th>名称</th><th>容量</th><th>收费标准</th><th>状态</th><th>区域</th><th>中心坐标</th><th>创建时间</th><th>操作</th></tr></thead>
+      <tbody>
+        {% for z in page %}
+        <tr>
+          <td>{{ z.name }}</td>
+          <td>{{ z.capacity }}</td>
+          <td>{{ z.price_per_km }} 元/公里</td>
+          <td><span class="layui-badge {% if z.status == "active" %}layui-bg-green{% else %}layui-bg-gray{% endif %}">{{ z.get_status_display }}</span></td>
+          <td>{{ z.region }}</td>
+          <td>{% if z.center_lat %}{{ z.center_lat }}, {{ z.center_lng }}{% else %}-{% endif %}</td>
+          <td>{{ z.created_at|date:"Y-m-d" }}</td>
+          <td>
+            <a href="{% url "bikes:zone_edit" z.pk %}" class="layui-btn layui-btn-xs">编辑</a>
+            <form method="post" action="{% url "bikes:zone_delete" z.pk %}" style="display:inline;" onsubmit="return confirm(&#39;确认删除？&#39;)">
+              {% csrf_token %}
+              <button class="layui-btn layui-btn-xs layui-btn-danger" type="submit">删除</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" style="text-align:center;color:#999;">暂无停放点</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include "partials/pagination.html" %}
+  </div>
+</div>
+{% endblock %}

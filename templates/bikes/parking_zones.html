@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}停车区域管理{% endblock %}
+{% block extra_head %}
+<style>#zone-map{width:100%;height:calc(100vh - 200px);}</style>
+{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">停车区域管理
+    <button class="layui-btn layui-btn-sm layui-btn-normal" id="btn-draw" style="margin-left:10px;">
+      <i class="layui-icon layui-icon-add-1"></i> 绘制新区域
+    </button>
+  </div>
+  <div class="layui-card-body" style="padding:0;">
+    <div id="zone-map"></div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+var zonesData = {{ zones_json|safe }};
+var drawingManager = null;
+var currentPolygon = null;
+var pendingPts = null;
+
+window.initParkingZoneMap = function() {
+  var dmScript = document.createElement('script');
+  dmScript.src = 'https://mapopen.cdn.bcebos.com/github/BMapGLLib/DrawingManager/src/DrawingManager.min.js';
+  dmScript.onload = function() { initMap(); };
+  document.body.appendChild(dmScript);
+};
+
+function initMap() {
+  var map = new BMapGL.Map('zone-map');
+  map.centerAndZoom(new BMapGL.Point(116.404, 39.915), 12);
+  map.enableScrollWheelZoom(true);
+
+  zonesData.forEach(function(z) {
+    try {
+      var pts = z.boundary ? JSON.parse(z.boundary) : null;
+      if (pts && pts.length >= 3) {
+        var polygon = new BMapGL.Polygon(pts.map(function(p){ return new BMapGL.Point(p.lng, p.lat); }), {strokeColor:'#1E9FFF', fillColor:'#1E9FFF', fillOpacity:0.2});
+        map.addOverlay(polygon);
+        var clat = pts.reduce(function(s,p){return s+p.lat;},0)/pts.length;
+        var clng = pts.reduce(function(s,p){return s+p.lng;},0)/pts.length;
+        var label = new BMapGL.Label(z.name, {position: new BMapGL.Point(clng, clat), offset: new BMapGL.Size(-20, -10)});
+        label.setStyle({color:'#1a6fc4', fontSize:'12px', fontWeight:'bold', border:'1px solid #3388ff', borderRadius:'3px', padding:'2px 6px', background:'rgba(255,255,255,.85)', cursor:'pointer'});
+        map.addOverlay(label);
+        (function(zoneId, lbl){ label.addEventListener('click', function(){ openRenameDialog(zoneId, lbl); }); })(z.id, label);
+      } else if (z.center_lat && z.center_lng) {
+        var pt = new BMapGL.Point(z.center_lng, z.center_lat);
+        var circle = new BMapGL.Circle(pt, 80, {strokeColor:'#1E9FFF', fillColor:'#1E9FFF', fillOpacity:0.2});
+        map.addOverlay(circle);
+        var label = new BMapGL.Label(z.name, {position: pt, offset: new BMapGL.Size(-20, -10)});
+        label.setStyle({color:'#1a6fc4', fontSize:'12px', fontWeight:'bold', border:'1px solid #3388ff', borderRadius:'3px', padding:'2px 6px', background:'rgba(255,255,255,.85)', cursor:'pointer'});
+        map.addOverlay(label);
+        (function(zoneId, lbl){ label.addEventListener('click', function(){ openRenameDialog(zoneId, lbl); }); })(z.id, label);
+      }
+    } catch(e){}
+  });
+
+  drawingManager = new BMapGLLib.DrawingManager(map, {
+    isOpen: false,
+    enableDrawingTool: false,
+    drawingMode: 'polygon',
+    polygonOptions: {strokeColor:'#FF5722', fillColor:'#FF5722', fillOpacity:0.3}
+  });
+
+  document.getElementById('btn-draw').addEventListener('click', function() {
+    drawingManager.setDrawingMode('polygon');
+    drawingManager.open();
+    alert('请在地图上点击绘制停车区域，双击结束');
+  });
+
+  drawingManager.addEventListener('overlaycomplete', function(e) {
+    currentPolygon = e.overlay;
+    drawingManager.close();
+    pendingPts = currentPolygon.getPath().map(function(p){
+      var lat = (typeof p.lat === 'number') ? p.lat : (typeof p.Lat === 'number' ? p.Lat : parseFloat(p.lat));
+      var lng = (typeof p.lng === 'number') ? p.lng : (typeof p.Lng === 'number' ? p.Lng : parseFloat(p.lng));
+      return {lat: lat, lng: lng};
+    });
+
+    var defaultName = '停车区域' + new Date().toLocaleString('zh-CN', {month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'}).replace(/\//g,'-');
+    fetch('{% url "bikes:save_zone" %}', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+      body: JSON.stringify({name: defaultName, region: '', capacity: 20, boundary: pendingPts})
+    }).then(function(r){ return r.json(); }).then(function(d){
+      if (d.success) {
+        map.removeOverlay(currentPolygon);
+        var bluePoly = new BMapGL.Polygon(
+          pendingPts.map(function(p){ return new BMapGL.Point(p.lng, p.lat); }),
+          {strokeColor:'#1E9FFF', fillColor:'#1E9FFF', fillOpacity:0.2}
+        );
+        map.addOverlay(bluePoly);
+        var clat = pendingPts.reduce(function(s,p){return s+p.lat;},0)/pendingPts.length;
+        var clng = pendingPts.reduce(function(s,p){return s+p.lng;},0)/pendingPts.length;
+        var label = new BMapGL.Label(defaultName, {position: new BMapGL.Point(clng, clat), offset: new BMapGL.Size(-20, -10)});
+        label.setStyle({color:'#1a6fc4', fontSize:'12px', fontWeight:'bold', border:'1px solid #3388ff', borderRadius:'3px', padding:'2px 6px', background:'rgba(255,255,255,.85)', cursor:'pointer'});
+        map.addOverlay(label);
+        var zoneId = d.id;
+        label.addEventListener('click', function() { openRenameDialog(zoneId, label); });
+        alert('停车区域已保存，名称：' + defaultName + '\n点击区域标签可修改名称');
+      } else {
+        alert('保存失败: ' + d.error);
+      }
+    }).catch(function(err){ alert('请求失败: ' + err); });
+  }); // end overlaycomplete
+} // end initMap
+
+function openRenameDialog(zoneId, labelObj) {
+  var currentName = labelObj.getContent ? labelObj.getContent() : '';
+  var newName = prompt('修改停车区名称', currentName);
+  if (!newName || !newName.trim()) return;
+  newName = newName.trim();
+  fetch('/bikes/parking-zones/' + zoneId + '/rename/', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+    body: JSON.stringify({name: newName})
+  }).then(function(r){ return r.json(); }).then(function(d){
+    if (d.success) {
+      labelObj.setContent(newName);
+    } else {
+      alert('修改失败: ' + d.error);
+    }
+  });
+}
+</script>
+<script src="https://api.map.baidu.com/api?v=1.0&type=webgl&ak={{ BAIDU_MAP_AK }}&callback=initParkingZoneMap"></script>
+{% endblock %}

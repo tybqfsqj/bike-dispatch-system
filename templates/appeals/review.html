@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}申诉审核{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">申诉审核
+    <a href="{% url 'appeals:list' %}" class="layui-btn layui-btn-sm layui-btn-primary" style="float:right;">返回列表</a>
+  </div>
+  <div class="layui-card-body">
+    <div class="layui-row layui-col-space15">
+      <div class="layui-col-md6">
+        <div class="layui-card" style="background:#f9f9f9;">
+          <div class="layui-card-header">申诉详情</div>
+          <div class="layui-card-body">
+            <p><b>申诉人：</b>{{ appeal.appellant.real_name|default:appeal.appellant.username }}</p>
+            <p><b>违规类型：</b>{{ appeal.violation.get_violation_type_display }}</p>
+            <p><b>违规描述：</b>{{ appeal.violation.description }}</p>
+            <p><b>罚款金额：</b>¥{{ appeal.violation.fine_amount }}</p>
+            <p><b>申诉理由：</b>{{ appeal.reason }}</p>
+            {% if appeal.evidence %}<p><b>证据图片：</b><a href="{{ appeal.evidence.url }}" target="_blank">查看图片</a></p>{% endif %}
+            <p><b>提交时间：</b>{{ appeal.created_at|date:"Y-m-d H:i" }}</p>
+            <p><b>当前状态：</b>
+              <span class="layui-badge {% if appeal.status == 'approved' %}layui-bg-green{% elif appeal.status == 'rejected' %}layui-bg-red{% else %}layui-bg-orange{% endif %}">
+                {{ appeal.get_status_display }}
+              </span>
+            </p>
+            {% if appeal.reviewed_at %}
+            <p><b>审核人：</b>{{ appeal.reviewed_by.username }}</p>
+            <p><b>审核时间：</b>{{ appeal.reviewed_at|date:"Y-m-d H:i" }}</p>
+            <p><b>审核意见：</b>{{ appeal.review_comment }}</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="layui-col-md6">
+        {% if appeal.status == "pending" %}
+        <div class="layui-card">
+          <div class="layui-card-header">审核操作</div>
+          <div class="layui-card-body">
+            <form method="post" class="layui-form">
+              {% csrf_token %}
+              {% for field in form %}
+              <div class="layui-form-item">
+                <label class="layui-form-label">{{ field.label }}</label>
+                <div class="layui-input-block">
+                  {{ field }}
+                  {% if field.errors %}<div class="layui-form-mid layui-word-aux" style="color:red;">{{ field.errors.0 }}</div>{% endif %}
+                </div>
+              </div>
+              {% endfor %}
+              <div class="layui-form-item">
+                <div class="layui-input-block">
+                  <button class="layui-btn" type="submit">提交审核</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+        {% else %}
+        <div class="layui-card">
+          <div class="layui-card-body" style="color:#999;text-align:center;padding:40px;">
+            该申诉已审核完毕
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

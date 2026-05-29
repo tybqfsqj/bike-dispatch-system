@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}提交申诉{% endblock %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">提交申诉</div>
+  <div class="layui-card-body">
+    <div class="layui-card" style="background:#f9f9f9;margin-bottom:20px;">
+      <div class="layui-card-header">违规信息</div>
+      <div class="layui-card-body">
+        <p><b>违规类型：</b>{{ violation.get_violation_type_display }}</p>
+        <p><b>违规描述：</b>{{ violation.description }}</p>
+        <p><b>罚款金额：</b>¥{{ violation.fine_amount }}</p>
+        <p><b>发生时间：</b>{{ violation.occurred_at|date:"Y-m-d H:i" }}</p>
+      </div>
+    </div>
+    <form method="post" enctype="multipart/form-data" class="layui-form" style="max-width:600px;">
+      {% csrf_token %}
+      {% for field in form %}
+      <div class="layui-form-item">
+        <label class="layui-form-label">{{ field.label }}</label>
+        <div class="layui-input-block">
+          {{ field }}
+          {% if field.errors %}<div class="layui-form-mid layui-word-aux" style="color:red;">{{ field.errors.0 }}</div>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+      <div class="layui-form-item">
+        <div class="layui-input-block">
+          <button class="layui-btn" type="submit">提交申诉</button>
+          <a href="{% url 'violations:list' %}" class="layui-btn layui-btn-primary">取消</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

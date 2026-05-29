@@ -1,0 +1,24 @@
+<ul class="layui-nav layui-nav-tree">
+  <li class="layui-nav-item"><a href="{% url 'dashboard' %}"><i class="layui-icon layui-icon-home"></i> 首页</a></li>
+  <li class="layui-nav-item layui-nav-itemed">
+    <a href="javascript:;"><i class="layui-icon layui-icon-list"></i> 调度管理</a>
+    <dl class="layui-nav-child">
+      <dd><a href="{% url 'dispatch:list' %}">调度工单列表</a></dd>
+      <dd><a href="{% url 'dispatch:add' %}">新建工单</a></dd>
+    </dl>
+  </li>
+  <li class="layui-nav-item">
+    <a href="javascript:;"><i class="layui-icon layui-icon-location"></i> 故障管理</a>
+    <dl class="layui-nav-child">
+      <dd><a href="{% url 'faults:list' %}">故障列表</a></dd>
+      <dd><a href="{% url 'faults:map' %}">故障地图</a></dd>
+    </dl>
+  </li>
+  <li class="layui-nav-item">
+    <a href="javascript:;"><i class="layui-icon layui-icon-chart"></i> 统计分析</a>
+    <dl class="layui-nav-child">
+      <dd><a href="{% url 'stats:usage_duration' %}">使用时长统计</a></dd>
+      <dd><a href="{% url 'stats:regional_count' %}">区域数量统计</a></dd>
+    </dl>
+  </li>
+</ul>

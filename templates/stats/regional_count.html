@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}区域单车数量统计{% endblock %}
+{% block content %}
+<div class="layui-row layui-col-space15">
+  <div class="layui-col-md6">
+    <div class="layui-card">
+      <div class="layui-card-header">各区域单车占比</div>
+      <div class="layui-card-body"><div id="chart-pie" style="width:100%;height:calc(100vh - 160px);"></div></div>
+    </div>
+  </div>
+  <div class="layui-col-md6">
+    <div class="layui-card">
+      <div class="layui-card-header">各区域单车数量</div>
+      <div class="layui-card-body"><div id="chart-bar" style="width:100%;height:calc(100vh - 160px);"></div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/echarts.min.js' %}"></script>
+<script>
+var barChart = echarts.init(document.getElementById('chart-bar'));
+var pieChart = echarts.init(document.getElementById('chart-pie'));
+fetch('/stats/api/regional-count/').then(function(r){return r.json();}).then(function(d){
+  barChart.setOption({
+    tooltip:{trigger:'axis'},
+    xAxis:{type:'category',data:d.labels,axisLabel:{rotate:30}},
+    yAxis:{type:'value',name:'单车数量'},
+    series:[{type:'bar',data:d.data,itemStyle:{color:'#1E9FFF'},label:{show:true,position:'top'}}]
+  });
+  pieChart.setOption({
+    tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},
+    legend:{orient:'vertical',left:'left'},
+    series:[{type:'pie',radius:'60%',
+      data:d.labels.map(function(l,i){return {name:l,value:d.data[i]};}),
+      emphasis:{itemStyle:{shadowBlur:10,shadowOffsetX:0,shadowColor:'rgba(0,0,0,0.5)'}}
+    }]
+  });
+});
+</script>
+{% endblock %}

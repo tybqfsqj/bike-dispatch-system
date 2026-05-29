@@ -1,0 +1,22 @@
+
+body { background: #f2f2f2; }
+.login-bg {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background:
+    linear-gradient(135deg, rgba(10,20,50,0.72) 0%, rgba(0,80,160,0.60) 100%),
+    url("../img/login-bg.jpg") center/cover no-repeat fixed;
+}
+.login-box { background:#fff; padding:40px; border-radius:8px; width:420px; box-shadow:0 4px 20px rgba(0,0,0,0.15); }
+.login-title { text-align:center; margin-bottom:25px; }
+.login-title h2 { font-size:18px; color:#333; margin-top:8px; }
+.dash-card { display:block; text-align:center; padding:30px 15px; border-radius:6px; color:#fff; text-decoration:none; transition:opacity .2s; }
+.dash-card:hover { opacity:0.85; color:#fff; }
+.dash-card i { font-size:36px; }
+.dash-card p { margin:10px 0 0; font-size:15px; }
+.layui-layout-admin .layui-header { background:#568FFF; }
+.layui-layout-admin .layui-side { background:#2b2f3a; }
+.layui-nav-tree .layui-nav-item a { color:#c8ccd4; }
+.layui-nav-tree .layui-nav-item a:hover { color:#fff; background:rgba(255,255,255,0.05); }
