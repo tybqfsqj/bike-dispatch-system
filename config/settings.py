@@ -106,3 +106,17 @@ ALIYUN_SMS_ACCESS_KEY = os.getenv("ALIYUN_SMS_ACCESS_KEY", "")
 ALIYUN_SMS_SECRET = os.getenv("ALIYUN_SMS_SECRET", "")
 ALIYUN_SMS_SIGN = os.getenv("ALIYUN_SMS_SIGN", "")
 ALIYUN_SMS_TEMPLATE = os.getenv("ALIYUN_SMS_TEMPLATE", "")
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": "WARNING",
+    },
+}

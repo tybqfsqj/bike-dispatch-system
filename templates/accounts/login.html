@@ -21,33 +21,20 @@
   <form method="post" class="layui-form">
     {% csrf_token %}
     <div class="layui-form-item">
-      <label class="layui-form-label">用户名</label>
-      <div class="layui-input-block">
-        <input type="text" name="username" placeholder="请输入用户名" class="layui-input" required>
-      </div>
+      <input type="text" name="username" placeholder="请输入用户名" class="layui-input login-input" required>
     </div>
     <div class="layui-form-item">
-      <label class="layui-form-label">密码</label>
-      <div class="layui-input-block">
-        <input type="password" name="password" placeholder="请输入密码" class="layui-input" required>
-      </div>
+      <input type="password" name="password" placeholder="请输入密码" class="layui-input login-input" required>
+    </div>
+    <div class="layui-form-item" style="display:flex;align-items:center;gap:10px;">
+      <input type="text" name="captcha" placeholder="请输入验证码" class="layui-input login-input" style="flex:1;min-width:0;" maxlength="4" required autocomplete="off">
+      <img id="captcha-img" src="{% url 'accounts:captcha' %}" alt="验证码" title="点击刷新验证码" style="height:37px;width:110px;cursor:pointer;border-radius:4px;border:1px solid #e0e0e0;flex-shrink:0;object-fit:cover;">
     </div>
     <div class="layui-form-item">
-      <label class="layui-form-label">验证码</label>
-      <div class="layui-input-inline" style="width:120px;">
-        <input type="text" name="captcha" placeholder="请输入验证码" class="layui-input" maxlength="4" required autocomplete="off">
-      </div>
-      <div class="layui-form-mid">
-        <img id="captcha-img" src="{% url 'accounts:captcha' %}" alt="验证码" style="height:36px;cursor:pointer;border-radius:3px;" title="点击刷新验证码">
-      </div>
+      <button class="layui-btn layui-btn-fluid login-btn" type="submit">登 录</button>
     </div>
-    <div class="layui-form-item">
-      <div class="layui-input-block">
-        <button class="layui-btn layui-btn-fluid" type="submit">登 录</button>
-      </div>
-    </div>
-    <div class="layui-form-item" style="text-align:center;">
-      <a href="{% url 'accounts:register' %}">还没有账号？立即注册</a>
+    <div class="layui-form-item" style="text-align:center;margin-bottom:0;">
+      <a href="{% url 'accounts:register' %}" style="color:#666;font-size:13px;">还没有账号？立即注册</a>
     </div>
   </form>
 </div>

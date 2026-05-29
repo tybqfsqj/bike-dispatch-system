@@ -96,7 +96,7 @@ def register_view(request):
             if not phone:
                 form.add_error("phone", "请填写手机号")
             elif not verify_sms_code(phone, code):
-                messages.error(request, "验证码错误或已过期")
+                form.add_error(None, "验证码错误或已过期")
             else:
                 form.save()
                 messages.success(request, "注册成功，请登录")
@@ -109,13 +109,17 @@ def register_view(request):
 @require_POST
 def api_send_sms(request):
     import re
+    from django.conf import settings
     phone = request.POST.get("phone", "").strip()
     if not re.match(r'^1[3-9]\d{9}$', phone):
         return JsonResponse({"ok": False, "msg": "手机号格式不正确"})
     if User.objects.filter(phone=phone).exists():
         return JsonResponse({"ok": False, "msg": "该手机号已被注册"})
-    ok, msg = send_sms_code(phone)
-    return JsonResponse({"ok": ok, "msg": msg})
+    ok, msg, dev_code = send_sms_code(phone)
+    resp = {"ok": ok, "msg": msg}
+    if ok and dev_code and settings.DEBUG:
+        resp["dev_code"] = dev_code
+    return JsonResponse(resp)
 
 
 @login_required
