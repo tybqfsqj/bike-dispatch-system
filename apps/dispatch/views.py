@@ -200,7 +200,7 @@ def dispatch_urge(request, pk):
 
 
 @login_required
-@role_required("operations", "supervisor")
+@role_required("dispatcher", "operations", "supervisor")
 @require_POST
 def dispatch_transfer(request, pk):
     order = get_object_or_404(DispatchOrder, pk=pk)

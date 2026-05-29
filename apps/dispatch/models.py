@@ -35,9 +35,9 @@ class DispatchOrder(models.Model):
     STATUS_COMPLETED = "completed"
     STATUS_ARCHIVED = "archived"
     STATUS_CHOICES = [
-        (STATUS_PENDING_ASSIGN, "待派发"),
-        (STATUS_PENDING, "待处理"),
-        (STATUS_IN_PROGRESS, "处理中"),
+        (STATUS_PENDING_ASSIGN, "待派单"),
+        (STATUS_PENDING, "待执行"),
+        (STATUS_IN_PROGRESS, "执行中"),
         (STATUS_COMPLETED, "已完成"),
         (STATUS_ARCHIVED, "已归档"),
     ]

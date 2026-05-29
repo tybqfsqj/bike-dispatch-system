@@ -87,6 +87,12 @@ class UserAddForm(forms.ModelForm):
 
 
 class UserEditForm(forms.ModelForm):
+    new_password = forms.CharField(
+        label="重置密码", required=False, min_length=6,
+        error_messages={"min_length": "密码长度不能少于6位"},
+        widget=forms.PasswordInput(attrs={"class": "layui-input", "placeholder": "留空则不修改密码"}),
+    )
+
     class Meta:
         model = User
         fields = ["username", "real_name", "phone", "email", "role", "is_active"]
@@ -97,3 +103,12 @@ class UserEditForm(forms.ModelForm):
             "email": forms.EmailInput(attrs={"class": "layui-input"}),
             "role": forms.Select(attrs={"class": "layui-select"}),
         }
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        new_pw = self.cleaned_data.get("new_password")
+        if new_pw:
+            user.set_password(new_pw)
+        if commit:
+            user.save()
+        return user

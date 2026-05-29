@@ -13,6 +13,9 @@
         <label class="layui-form-label">{{ field.label }}</label>
         <div class="layui-input-block">
           {{ field }}
+          {% if field.name == "new_password" %}
+          <div class="layui-form-mid layui-word-aux">留空则不修改密码</div>
+          {% endif %}
           {% if field.errors %}<div class="layui-form-mid layui-word-aux" style="color:red;">{{ field.errors.0 }}</div>{% endif %}
         </div>
       </div>

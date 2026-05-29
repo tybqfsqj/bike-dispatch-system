@@ -1,5 +1,12 @@
 <ul class="layui-nav layui-nav-tree">
   <li class="layui-nav-item"><a href="{% url 'dashboard' %}"><i class="layui-icon layui-icon-home"></i> 首页</a></li>
+  <li class="layui-nav-item">
+    <a href="javascript:;"><i class="layui-icon layui-icon-username"></i> 用户管理</a>
+    <dl class="layui-nav-child">
+      <dd><a href="{% url 'accounts:user_list' %}">用户列表</a></dd>
+      <dd><a href="{% url 'accounts:user_add' %}">新增用户</a></dd>
+    </dl>
+  </li>
   <li class="layui-nav-item layui-nav-itemed">
     <a href="javascript:;"><i class="layui-icon layui-icon-location"></i> 地图管理</a>
     <dl class="layui-nav-child">

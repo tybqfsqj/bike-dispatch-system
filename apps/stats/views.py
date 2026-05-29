@@ -17,25 +17,21 @@ def usage_duration(request):
 
 
 @login_required
-@role_required("supervisor", "operations", "dispatcher")
 def regional_count(request):
     return render(request, "stats/regional_count.html")
 
 
 @login_required
-@role_required("supervisor", "operations")
 def dispatch_stats(request):
     return render(request, "stats/dispatch_stats.html")
 
 
 @login_required
-@role_required("supervisor", "operations")
 def efficiency_stats(request):
     return render(request, "stats/efficiency.html")
 
 
 @login_required
-@role_required("supervisor", "operations")
 def heatmap(request):
     return render(request, "stats/heatmap.html")
 
@@ -69,7 +65,6 @@ def api_usage_duration(request):
 
 
 @login_required
-@role_required("supervisor", "operations", "dispatcher")
 def api_regional_count(request):
     data = (Bike.objects.exclude(status="retired").values("region")
                         .annotate(count=Count("id")).order_by("-count"))
@@ -93,7 +88,6 @@ def api_riding_trajectory(request):
 
 
 @login_required
-@role_required("supervisor", "operations")
 def api_dispatch_stats(request):
     by_status = list(DispatchOrder.objects.values("status").annotate(count=Count("id")))
     by_type = list(DispatchOrder.objects.values("order_type").annotate(count=Count("id")))
@@ -112,7 +106,6 @@ def api_dispatch_stats(request):
 
 
 @login_required
-@role_required("supervisor", "operations")
 def api_heatmap_data(request):
     bikes = Bike.objects.exclude(status="retired").values("id", "bike_no", "status", "region", "latitude", "longitude")
     return JsonResponse({"points": [
@@ -123,7 +116,6 @@ def api_heatmap_data(request):
 
 
 @login_required
-@role_required("supervisor", "operations")
 def api_efficiency(request):
     from apps.accounts.models import User
     from django.db.models import ExpressionWrapper, DurationField
